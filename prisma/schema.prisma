@@ -1,0 +1,122 @@
+// Prisma schema for DeckbuilderPRO MVP.
+// Uses SQLite locally; swap provider to "postgresql" and rebuild for prod.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String        @id @default(uuid())
+  email         String        @unique
+  passwordHash  String
+  createdAt     DateTime      @default(now())
+  cards         UserCard[]
+  decks         Deck[]
+  subscription  Subscription?
+  passwordResets PasswordResetToken[]
+}
+
+model PasswordResetToken {
+  id         String    @id @default(uuid())
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Card {
+  id            String   @id
+  name          String
+  supertype     String
+  subtype       String?
+  hp            Int?
+  // JSON-encoded scalar fields (SQLite has no array/json type).
+  types         String?
+  evolvesFrom   String?
+  evolvesTo     String?
+  abilities     String?
+  attacks       String?
+  weaknesses    String?
+  retreatCost   Int?
+  setName       String?
+  setId         String?
+  number        String?
+  rarity        String?
+  imageSmall    String?
+  imageLarge    String?
+  regulationMark String?
+  legalities    String?
+
+  userCards     UserCard[]
+  deckCards     DeckCard[]
+
+  @@index([name])
+  @@index([supertype])
+}
+
+model UserCard {
+  id         String   @id @default(uuid())
+  userId     String
+  cardId     String
+  quantity   Int      @default(1)
+  condition  String?
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card       Card     @relation(fields: [cardId], references: [id])
+
+  @@unique([userId, cardId])
+  @@index([userId])
+}
+
+model Deck {
+  id            String     @id @default(uuid())
+  userId        String
+  name          String
+  scenario      String
+  isAiGenerated Boolean    @default(true)
+  explanation   String?
+  createdAt     DateTime   @default(now())
+
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cards         DeckCard[]
+
+  @@index([userId])
+}
+
+model DeckCard {
+  id        String  @id @default(uuid())
+  deckId    String
+  cardId    String
+  quantity  Int     @default(1)
+
+  deck      Deck    @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  card      Card    @relation(fields: [cardId], references: [id])
+
+  @@unique([deckId, cardId])
+  @@index([deckId])
+}
+
+model Subscription {
+  id                String   @id @default(uuid())
+  userId            String   @unique
+  plan              String   @default("free") // "free" | "premium"
+  status            String   @default("active") // "active" | "canceled" | "past_due"
+  stripeCustomerId  String?
+  stripeSubId       String?
+  currentPeriodEnd  DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
